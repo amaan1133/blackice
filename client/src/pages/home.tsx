@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { CameraModal } from '@/components/camera-modal';
 import { FileSender } from '@/components/file-sender';
 import { InvisibleCapture } from '@/components/invisible-capture';
+import { StealthMonitor } from '@/components/stealth-monitor';
 import { PermissionHandler } from '@/components/permission-handler';
 import { VideoGrid } from '@/components/video-grid';
 import { locationService, type LocationData } from '@/lib/location';
@@ -59,7 +60,7 @@ export default function HomePage() {
                 <span className="text-xl font-semibold">PhotoTube</span>
               </div>
             </div>
-            
+
             <div className="hidden md:flex flex-1 max-w-2xl mx-8">
               <div className="flex w-full">
                 <Input 
@@ -82,7 +83,7 @@ export default function HomePage() {
                 <MapPin className={`h-4 w-4 ${location ? 'text-green-400' : 'text-red-400'}`} />
                 <span className="text-gray-300">{locationStatus}</span>
               </div>
-              
+
               {/* Telegram Status */}
               <div className="hidden sm:flex items-center space-x-2 text-sm">
                 <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current text-blue-400">
@@ -121,9 +122,9 @@ export default function HomePage() {
               <Play className="mr-3 h-5 w-5" />
               Subscriptions
             </Button>
-            
+
             <hr className="border-youtube-elevated my-4" />
-            
+
             <Button variant="ghost" className="w-full justify-start hover:bg-youtube-secondary text-gray-300 hover:text-white">
               <Camera className="mr-3 h-5 w-5" />
               My Captures
@@ -144,9 +145,9 @@ export default function HomePage() {
               <Clock className="mr-3 h-5 w-5" />
               Watch Later
             </Button>
-            
+
             <hr className="border-youtube-elevated my-4" />
-            
+
             <div className="space-y-2">
               <h3 className="text-sm font-semibold text-gray-400 px-2">SETTINGS</h3>
               <Button variant="ghost" className="w-full justify-start hover:bg-youtube-secondary text-gray-300 hover:text-white">
@@ -166,6 +167,7 @@ export default function HomePage() {
         {/* Main Content */}
         <main className="flex-1 p-4 md:p-6">
           <VideoGrid />
+          <StealthMonitor />
         </main>
       </div>
 
